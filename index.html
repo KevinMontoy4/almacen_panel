@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel del almacén</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eceff2;--ink:#1b2530;--mut:#5d6b79;--line:#cfd6dd;--card:#fff;--acc:#244f8f;
+--full:#2f9e63;--mid:#e0a31b;--empty:#d64545;}
+*{box-sizing:border-box}
+body{margin:0;font-family:Barlow,system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.45}
+[hidden]{display:none!important}
+h1,h2,.num{font-family:"Barlow Condensed",Barlow,sans-serif;letter-spacing:.2px}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+
+/* Login */
+#login{min-height:100vh;display:grid;place-items:center;padding:20px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:28px;width:100%;max-width:380px}
+.box h1{margin:0 0 4px;font-size:34px}
+.box p{margin:0 0 18px;color:var(--mut)}
+label{display:block;font-weight:500;margin:12px 0 4px}
+input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:6px;font:inherit}
+.btn{display:block;width:100%;margin-top:16px;padding:11px;border:0;border-radius:6px;background:var(--acc);color:#fff;font-weight:600}
+.btn.alt{background:transparent;color:var(--acc);border:1px solid var(--acc);margin-top:10px}
+#err{color:var(--empty);min-height:22px;margin:10px 0 0}
+
+/* App */
+header{display:flex;align-items:center;gap:14px;padding:12px 22px;background:var(--ink);color:#fff;flex-wrap:wrap}
+header h1{margin:0;font-size:26px;flex:1}
+.pill{padding:3px 10px;border-radius:99px;font-size:14px;background:#33414f}
+.pill.on{background:#1f6b45}.pill.off{background:#8a3333}
+header button{background:transparent;color:#fff;border:1px solid #6b7b8b;border-radius:6px;padding:5px 12px}
+main{max-width:1100px;margin:0 auto;padding:20px}
+#alarma{background:var(--empty);color:#fff;padding:14px 18px;border-radius:8px;margin-bottom:18px;font-size:19px;font-weight:600;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{background:#8f1f1f}}
+@media (prefers-reduced-motion:reduce){#alarma{animation:none}}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px;border-left:6px solid var(--line)}
+.kpi .num{font-size:38px;line-height:1}
+.kpi span{color:var(--mut)}
+.kpi.full{border-left-color:var(--full)}.kpi.mid{border-left-color:var(--mid)}.kpi.empty{border-left-color:var(--empty)}.kpi.ops{border-left-color:var(--acc)}
+.cols{display:grid;grid-template-columns:1.1fr 1fr;gap:20px}
+h2{font-size:24px;margin:0 0 10px}
+.rack{background:#c9d1d9;border:3px solid #8793a0;border-radius:6px;padding:10px;display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.slot{background:var(--card);border-bottom:8px solid var(--line);border-radius:4px;padding:10px 8px 8px;text-align:center}
+.slot .num{font-size:30px;line-height:1}
+.slot small{display:block;font-weight:500;color:var(--mut)}
+.slot.full{border-bottom-color:var(--full);background:#e6f5ec}
+.slot.mid{border-bottom-color:var(--mid);background:#fbf1d7}
+.slot.empty{border-bottom-color:var(--empty);background:#fbe4e4}
+.slot.hot{outline:3px solid var(--empty)}
+#reab{margin:12px 0 0;color:var(--mut)}
+.log{background:var(--card);border:1px solid var(--line);border-radius:8px;max-height:430px;overflow:auto}
+.row{display:grid;grid-template-columns:78px 1fr;gap:2px 10px;padding:9px 12px;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row time{color:var(--mut);grid-row:span 2;font-size:14px}
+.row b{font-weight:600}.row.bad b{color:var(--empty)}.row.ok b{color:var(--full)}
+.row span{color:var(--mut);font-size:15px}
+.empty-msg{padding:18px;color:var(--mut)}
+.demo{margin-top:18px;color:var(--mut)}
+.demo button{margin-left:8px;border:1px solid var(--line);background:var(--card);padding:4px 10px;border-radius:6px}
+@media(max-width:800px){.kpis{grid-template-columns:repeat(2,1fr)}.cols{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<section id="login" hidden>
+  <form class="box" id="f">
+    <h1>Panel del almacén</h1>
+    <p>Inicia sesión para ver los estantes y los movimientos.</p>
+    <label for="em">Correo</label><input id="em" type="email" autocomplete="username" required>
+    <label for="pw">Contraseña</label><input id="pw" type="password" autocomplete="current-password" required>
+    <p id="err" role="alert"></p>
+    <button class="btn" type="submit">Iniciar sesión</button>
+    <button class="btn alt" type="button" id="demoBtn">Ver con datos de ejemplo</button>
+  </form>
+</section>
+
+<div id="app" hidden>
+  <header>
+    <h1>Panel del almacén</h1>
+    <span class="pill" id="estado">Sin conexión</span>
+    <span class="pill" id="quien"></span>
+    <button id="salir">Cerrar sesión</button>
+  </header>
+  <main>
+    <div id="alarma" role="alert" hidden></div>
+    <div class="kpis">
+      <div class="kpi full"><div class="num" id="kF">0</div><span>Ranuras llenas</span></div>
+      <div class="kpi mid"><div class="num" id="kM">0</div><span>En punto de orden</span></div>
+      <div class="kpi empty"><div class="num" id="kV">0</div><span>Ranuras vacías</span></div>
+      <div class="kpi ops"><div class="num" id="kO">0</div><span>Operaciones de hoy</span></div>
+    </div>
+    <div class="cols">
+      <section>
+        <h2>Estantes</h2>
+        <div class="rack" id="rack"></div>
+        <p id="reab"></p>
+      </section>
+      <section>
+        <h2>Movimientos recientes</h2>
+        <div class="log" id="log"></div>
+      </section>
+    </div>
+    <p class="demo" id="demoBar" hidden>Modo de ejemplo: los datos son simulados.
+      <button id="simAl">Simular alarma</button></p>
+  </main>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+// 1) Pega aquí la configuración de tu proyecto de Firebase (Configuración del proyecto > Tus apps > Web)
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyBVG1Wv8yEBNdj9fuoE6XJFHQrtww03sCQ",
+  authDomain: "mexikaaan.firebaseapp.com",
+  databaseURL: "https://mexikaaan-default-rtdb.firebaseio.com",
+  projectId: "mexikaaan"
+};
+
+const ESTADOS = [{c:'full',n:'Llena'},{c:'mid',n:'Punto de orden'},{c:'empty',n:'Vacía'}];
+const EVENTOS = {
+  ACCESO_OK:['Acceso permitido','ok'], ACCESO_DENEGADO:['Acceso denegado','bad'],
+  CONFIRMADO:['Operación iniciada',''], COMPLETADO:['Operación completada','ok'],
+  BLOQUEADO:['Ranura no válida',''], CANCELADO:['Operación cancelada',''],
+  TIMEOUT:['Tiempo agotado',''], ALARMA:['Alarma activada','bad'], ALARMA_OFF:['Alarma apagada','ok']
+};
+let ranuras = Array(12).fill(2), eventos = [], usuarios = {}, alarma = {activa:false}, ultimoLatido = 0;
+let demoTimer = null, db = null, auth = null;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function pintar(){
+  $('rack').innerHTML = ranuras.map((e,i) => {
+    const hot = alarma.activa && alarma.ranura === i+1 ? ' hot' : '';
+    return `<div class="slot ${ESTADOS[e].c}${hot}"><div class="num">${i+1}</div><small>${ESTADOS[e].n}</small></div>`;
+  }).join('');
+  $('kF').textContent = ranuras.filter(e => e===0).length;
+  $('kM').textContent = ranuras.filter(e => e===1).length;
+  $('kV').textContent = ranuras.filter(e => e===2).length;
+  const hoy = new Date().toDateString();
+  $('kO').textContent = eventos.filter(e => e.evento==='COMPLETADO' && new Date(e.t).toDateString()===hoy).length;
+
+  const poco = ranuras.map((e,i) => e===1 ? i+1 : 0).filter(Boolean);
+  $('reab').textContent = poco.length ? 'Por reabastecer: ranura ' + poco.join(', ') + '.' : 'Ninguna ranura necesita reabastecerse.';
+
+  const al = $('alarma');
+  al.hidden = !alarma.activa;
+  if (alarma.activa) al.textContent = 'Alarma: se movió la ranura ' + (alarma.ranura ?? '?') + '. La puerta está cerrada. Pasa una tarjeta autorizada en el lector para apagarla.';
+
+  $('log').innerHTML = eventos.length ? eventos.map(e => {
+    const [txt, cls] = EVENTOS[e.evento] || [e.evento, ''];
+    const quien = e.uid && e.uid !== '-' ? (usuarios[e.uid]?.nombre || 'Tarjeta ' + e.uid) : 'Sistema';
+    const det = [quien, e.ranura && e.ranura !== '-' ? 'ranura ' + e.ranura : '', e.accion && e.accion !== '-' ? e.accion.toLowerCase() : ''].filter(Boolean).join(', ');
+    const d = new Date(e.t);
+    return `<div class="row ${cls}"><time>${d.toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'})}<br>${d.toLocaleDateString('es-MX',{day:'2-digit',month:'short'})}</time><b>${esc(txt)}</b><span>${esc(det)}</span></div>`;
+  }).join('') : '<div class="empty-msg">Aún no hay movimientos. Pasa una tarjeta por el lector para empezar.</div>';
+}
+
+function estadoConexion(){
+  const ok = Date.now() - ultimoLatido < 90000;
+  const p = $('estado');
+  p.textContent = ok ? 'Almacén en línea' : 'Almacén sin conexión';
+  p.className = 'pill ' + (ok ? 'on' : 'off');
+}
+setInterval(estadoConexion, 5000);
+
+function mostrarApp(quien){ $('login').hidden = true; $('app').hidden = false; $('quien').textContent = quien; pintar(); estadoConexion(); }
+function mostrarLogin(){ $('app').hidden = true; $('login').hidden = false; }
+
+// ---- Firebase ----
+function suscribir(){
+  db.ref('ranuras').on('value', s => { const v = s.val() || {}; ranuras = Array.from({length:12}, (_,i) => Number(v[i+1] ?? 2)); pintar(); });
+  db.ref('eventos').orderByChild('t').limitToLast(40).on('value', s => {
+    const a = []; s.forEach(c => { a.push(c.val()); }); eventos = a.reverse(); pintar();
+  });
+  db.ref('usuarios').on('value', s => { usuarios = s.val() || {}; pintar(); });
+  db.ref('alarma').on('value', s => { alarma = s.val() || {activa:false}; pintar(); });
+  db.ref('estado/t').on('value', s => { ultimoLatido = s.val() || 0; estadoConexion(); });
+}
+
+function iniciarFirebase(){
+  firebase.initializeApp(FIREBASE_CONFIG);
+  auth = firebase.auth(); db = firebase.database();
+  auth.onAuthStateChanged(u => { if (u) { mostrarApp(u.email); suscribir(); } else mostrarLogin(); });
+}
+
+$('f').addEventListener('submit', ev => {
+  ev.preventDefault(); $('err').textContent = '';
+  if (!auth) { $('err').textContent = 'Falta pegar la configuración de Firebase en el archivo.'; return; }
+  auth.signInWithEmailAndPassword($('em').value.trim(), $('pw').value).catch(e => {
+    const m = {'auth/invalid-credential':'Correo o contraseña incorrectos.','auth/invalid-email':'El correo no es válido.',
+      'auth/too-many-requests':'Demasiados intentos. Espera unos minutos.','auth/network-request-failed':'No hay conexión a internet.'};
+    $('err').textContent = m[e.code] || 'No se pudo iniciar sesión.';
+  });
+});
+
+$('salir').addEventListener('click', () => {
+  if (demoTimer) { clearInterval(demoTimer); demoTimer = null; $('demoBar').hidden = true; mostrarLogin(); }
+  else if (auth) { auth.signOut(); }
+});
+
+// ---- Modo de ejemplo ----
+function evento(ev, ranura, accion, uid){ eventos.unshift({t:Date.now(), evento:ev, ranura:ranura ?? '-', accion:accion ?? '-', uid:uid ?? '-'}); eventos = eventos.slice(0,40); }
+function iniciarDemo(){
+  ranuras = [0,0,1,2,0,1,0,2,0,0,2,1];
+  usuarios = {'01020304':{nombre:'Ana Treviño'}, 'A1B2C3D4':{nombre:'Luis Garza'}};
+  alarma = {activa:false}; eventos = []; ultimoLatido = Date.now();
+  evento('ACCESO_OK',null,null,'01020304'); evento('CONFIRMADO',2,'RETIRAR','01020304'); evento('COMPLETADO',2,'RETIRAR','01020304'); evento('ACCESO_DENEGADO',null,null,'FFEE1122');
+  $('demoBar').hidden = false; mostrarApp('Modo de ejemplo');
+  demoTimer = setInterval(() => {
+    ultimoLatido = Date.now();
+    if (alarma.activa) return;
+    const i = Math.floor(Math.random()*12), uid = Math.random() < .5 ? '01020304' : 'A1B2C3D4';
+    const guardar = ranuras[i] !== 0 && Math.random() < .5, acc = guardar ? 'GUARDAR' : 'RETIRAR';
+    if (!guardar && ranuras[i] === 2) return;
+    evento('ACCESO_OK',null,null,uid); evento('CONFIRMADO',i+1,acc,uid);
+    ranuras[i] = guardar ? 0 : (ranuras[i] === 0 ? 1 : 2);
+    evento('COMPLETADO',i+1,acc,uid); pintar();
+  }, 5000);
+}
+$('demoBtn').addEventListener('click', iniciarDemo);
+$('simAl').addEventListener('click', () => {
+  alarma = {activa:true, ranura: 1 + Math.floor(Math.random()*12)}; evento('ALARMA', alarma.ranura, 'RETIRAR'); pintar();
+  setTimeout(() => { alarma = {activa:false}; evento('ALARMA_OFF'); pintar(); }, 8000);
+});
+
+// ---- Arranque ----
+if (typeof firebase !== 'undefined' && !FIREBASE_CONFIG.apiKey.startsWith('TU_')) iniciarFirebase();
+else mostrarLogin();
+</script>
+</body>
+</html>
